@@ -16,9 +16,9 @@ the metadata of a **live database**. One static binary, no runtime dependencies.
 
 The drivers the demos were tested with; Go runs on [database/sql, sqlx or gorm](#databasesql-sqlx-or-gorm).
 
-**SQL first, no ORM, no reflection at run time:** you write SQL or point at a table, the database
-says what the columns and parameters are, and you get plain functions to call. They call a
-[data store](#data-store) that you own, never the driver directly.
+You point at a table or write SQL, the database says what the columns and parameters are, and you
+get plain functions to call. They call a [data store](#data-store) that you own, never the driver
+directly.
 
 The command-line twin of the [SQL DAL Maker IDE plug-ins](https://sqldalmaker.sourceforge.net/):
 the same `sdm.xml`, `settings.xml` and generated code for Go and Python; C++ is sdmc's own.
