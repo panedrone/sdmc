@@ -158,8 +158,12 @@ class _DS(DataStore):
             cursor.execute(sql, call_params)
             if len(out_params) > 0:
                 row0 = cursor.fetchone()
+                if len(row0) != len(out_params):
+                    # OUT and INOUT given as literals ('ref1') are in the row too: the modes of the arguments say where
+                    out_params = _get_out_params_by_modes(cursor, sql, params, len(row0))
                 for i, value in enumerate(row0):
-                    out_params[i].value = value
+                    if out_params[i] is not None:
+                        out_params[i].value = value
             return 0
 
         return self._exec(do_exec)
@@ -225,3 +229,75 @@ def _get_sp_name(sql):
             return name
         return name[0:end]
     return None
+
+
+def _get_out_params_by_modes(cursor, sql, params, row_len):
+    """
+    The row of "call p(...)" has the OUT and INOUT arguments in their order, the literal ones too.
+    :return: list, for each value of the row its OutParam, or None for a literal or a value without OutParam
+    """
+    args = _get_call_args(sql)
+    name = _get_sp_name(sql)
+    schema = None
+    if '.' in name:
+        schema, name = name.rsplit('.', 1)
+        schema = _unquote_name(schema)
+    name = _unquote_name(name)
+    cursor.execute('select p.proargmodes::text[] from pg_proc p join pg_namespace n on n.oid = p.pronamespace'
+                   ' where p.prokind = %s and p.proname = %s and (%s::text is null or n.nspname = %s)'
+                   ' and coalesce(array_length(p.proargmodes, 1), p.pronargs) = %s',
+                   ['p', name, schema, schema, len(args)])
+    found = cursor.fetchall()
+    if len(found) != 1:
+        raise Exception('Procedure {} with {} arguments: {} found'.format(name, len(args), len(found)))
+    modes = found[0][0] or []
+    out_params = []
+    param_index = 0
+    for i, arg in enumerate(args):
+        n = arg.count('%s')
+        param = params[param_index] if n == 1 else None
+        param_index += n
+        if i < len(modes) and modes[i] in ('o', 'b'):
+            out_params.append(param if isinstance(param, OutParam) else None)
+    if len(out_params) != row_len:
+        raise Exception('Procedure {}: {} OUT and INOUT arguments, {} values'.format(name, len(out_params), row_len))
+    return out_params
+
+
+def _get_call_args(sql):
+    """
+    "call p(%s, 'a,b', f(1, 2))" -> ["%s", "'a,b'", "f(1, 2)"]
+    """
+    start = sql.find('(')
+    if start == -1:
+        return []
+    args = []
+    depth = 0
+    quote = None
+    current = ''
+    for c in sql[start + 1:]:
+        if quote is not None:
+            if c == quote:
+                quote = None
+        elif c in '\'"':
+            quote = c
+        elif c == '(':
+            depth += 1
+        elif c == ')':
+            if depth == 0:
+                break
+            depth -= 1
+        elif c == ',' and depth == 0:
+            args.append(current.strip())
+            current = ''
+            continue
+        current += c
+    if current.strip() != '' or len(args) > 0:
+        args.append(current.strip())
+    return args
+
+
+def _unquote_name(name):
+    if len(name) >= 2 and name[0] == '"' and name[-1] == '"':
+        return name[1:-1]
+    return name.lower()

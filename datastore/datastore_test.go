@@ -110,8 +110,8 @@ func TestPythonSpecific(t *testing.T) {
 		db          string
 		has, hasNot []string
 	}{
-		{"pg", []string{"transaction_status", "RETURNING", "class OutParam", "replace('?', '%s')", "_get_sp_name"}, []string{"lastrowid", "callproc"}},
-		{"mysql", []string{"bool(self.conn.in_transaction)", "lastrowid", "class OutParam", "callproc", "stored_results", "replace('?', '%s')"}, []string{"RETURNING"}},
+		{"pg", []string{"transaction_status", "RETURNING", "class OutParam", "replace('?', '%s')", "_get_sp_name", "_get_out_params_by_modes"}, []string{"lastrowid", "callproc"}},
+		{"mysql", []string{"bool(self.conn.in_transaction)", "lastrowid", "class OutParam", "callproc", "stored_results", "replace('?', '%s')"}, []string{"RETURNING", "_get_out_params_by_modes"}},
 		{"sqlite", []string{"return self.conn.in_transaction", "lastrowid", "execute('begin')"}, []string{"RETURNING", "OutParam", "callproc", "_get_sp_name", "%s"}},
 		{"mssql", []string{"conn.autocommit", "select cast(@@identity as bigint)", "{call ", "nextset", "mssql_python"}, []string{"cursor.lastrowid", "RETURNING", "OutParam", "callproc", "%s"}},
 	}
